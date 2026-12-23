@@ -118,24 +118,10 @@ struct ContentView: View {
                 .environment(\.layoutDirection, .rightToLeft)
         }
         .fullScreenCover(item: $activeStream) { stream in
-            ZStack(alignment: .topLeading) {
-                Color.black.ignoresSafeArea()
-                NativePlayerView(stream: stream)
-                    .ignoresSafeArea()
-
-                Button {
-                    activeStream = nil
-                } label: {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 16, weight: .bold))
-                        .foregroundColor(.white)
-                        .frame(width: 42, height: 42)
-                        .emeraldGlass(Circle())
-                        .overlay(Circle().stroke(primaryGreen.opacity(0.45), lineWidth: 1))
-                }
-                .padding(.top, 16)
-                .padding(.leading, 18)
+            NativePlayerView(stream: stream) {
+                activeStream = nil
             }
+            .ignoresSafeArea()
         }
     }
 
