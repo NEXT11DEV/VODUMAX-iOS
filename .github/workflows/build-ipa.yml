@@ -18,7 +18,7 @@ jobs:
         run: |
           set -e
           if [ -f VODUMAX-iOS-Source.zip ]; then
-            unzip -o VODUMAX-iOS-Source.zip
+            unzip -n VODUMAX-iOS-Source.zip
             ls -la
           fi
 
