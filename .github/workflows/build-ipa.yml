@@ -1,1 +1,95 @@
+name: Build IPA
 
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Extract source zip
+        run: |
+          set -e
+          if [ -f VODUMAX-iOS-Source.zip ]; then
+            unzip -o VODUMAX-iOS-Source.zip
+            ls -la
+          fi
+
+      - name: Select Xcode 26
+        run: |
+          set -e
+          echo "Available Xcode:"
+          ls -d /Applications/Xcode*.app || true
+          if [ -d /Applications/Xcode_26.app ]; then
+            sudo xcode-select -s /Applications/Xcode_26.app
+          elif [ -d "/Applications/Xcode_26.0.app" ]; then
+            sudo xcode-select -s "/Applications/Xcode_26.0.app"
+          elif [ -d "/Applications/Xcode_26.0.1.app" ]; then
+            sudo xcode-select -s "/Applications/Xcode_26.0.1.app"
+          elif [ -d "/Applications/Xcode_26.1.app" ]; then
+            sudo xcode-select -s "/Applications/Xcode_26.1.app"
+          else
+            XC=$(ls -d /Applications/Xcode*.app | sort -V | tail -n 1)
+            sudo xcode-select -s "$XC"
+          fi
+          xcodebuild -version
+          xcodebuild -showsdks | grep -i iphoneos || true
+
+      - name: Install XcodeGen
+        run: |
+          brew install xcodegen || true
+          xcodegen --version
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build (unsigned)
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project VODUMAX.xcodeproj \
+            -scheme VODUMAX \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            PROVISIONING_PROFILE_SPECIFIER="" \
+            build | tee build.log
+
+      - name: Package IPA
+        run: |
+          set -e
+          APP_PATH="build/Build/Products/Release-iphoneos/VODUMAX.app"
+          ls -la "$APP_PATH"
+          rm -rf Payload VODUMAX-unsigned.ipa
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/
+          zip -qry VODUMAX-unsigned.ipa Payload
+          ls -lh VODUMAX-unsigned.ipa
+          shasum -a 256 VODUMAX-unsigned.ipa
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: VODUMAX-unsigned-ipa
+          path: VODUMAX-unsigned.ipa
+          if-no-files-found: error
+
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
+          if-no-files-found: ignore
