@@ -1,0 +1,79 @@
+{
+  "appName": "VODU MAX",
+  "latestVersion": "2.0.0",
+  "minVersion": "1.0.0",
+  "forceUpdate": false,
+  "updateTitle": "تحديث جديد متاح",
+  "updateMessage": "يتوفر إصدار أحدث بمميزات وتحسينات جديدة وأداء أسرع.",
+  "updateURL": "https://github.com/NEXT11DEV/VODUMAX-iOS",
+  "maintenanceMode": false,
+  "maintenanceTitle": "صيانة مؤقتة",
+  "maintenanceMessage": "نعمل حالياً على تحسين السيرفرات، نعود قريباً.",
+  "announcementEnabled": false,
+  "announcementText": "أهلاً بك في النسخة الجديدة بتصميم الزمرد الأخضر!",
+  "announcementURL": "",
+  "primaryColor": "#10B981",
+  "accentColor": "#34D399",
+  "backgroundColor": "#060E0A",
+  "homeURL": "https://vodu-max-4kq7.web.zaka.live/",
+  "adBlockEnabled": true,
+  "autoNativePlayer": true,
+  "hideWebBottomBar": true,
+  "showBlockedCounter": true,
+  "extraBlockedDomains": [],
+  "customCSS": "",
+  "customJS": "",
+  "tabs": [
+    {
+      "id": "home",
+      "title": "الرئيسية",
+      "icon": "house.fill",
+      "labels": ["الرئيسية", "Home"],
+      "url": "",
+      "isSearch": false
+    },
+    {
+      "id": "movies",
+      "title": "أفلام",
+      "icon": "film.fill",
+      "labels": ["أفلام", "الأفلام", "Movies"],
+      "url": "",
+      "isSearch": false
+    },
+    {
+      "id": "series",
+      "title": "مسلسلات",
+      "icon": "tv.fill",
+      "labels": ["مسلسلات", "المسلسلات", "Series"],
+      "url": "",
+      "isSearch": false
+    },
+    {
+      "id": "library",
+      "title": "مكتبات",
+      "icon": "books.vertical.fill",
+      "labels": ["مكتبات", "المكتبات", "مكتبتي", "Library", "My List"],
+      "url": "",
+      "isSearch": false
+    },
+    {
+      "id": "search",
+      "title": "بحث",
+      "icon": "magnifyingglass",
+      "labels": ["بحث", "ابحث", "Search"],
+      "url": "",
+      "isSearch": true
+    }
+  ],
+  "extraItems": [
+    {
+      "id": "home_link",
+      "title": "العودة للرئيسية",
+      "subtitle": "فتح الصفحة الرئيسية مباشرة",
+      "icon": "sparkles",
+      "url": "",
+      "openExternally": false,
+      "badge": ""
+    }
+  ]
+}
