@@ -5,6 +5,9 @@ on:
   push:
     branches: [ main, master ]
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: macos-26-intel
@@ -79,6 +82,18 @@ jobs:
           name: VODUMAX-unsigned-ipa
           path: VODUMAX-unsigned.ipa
           if-no-files-found: error
+
+      - name: Publish direct IPA to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          TAG="latest"
+          gh release delete "$TAG" --yes --cleanup-tag || true
+          gh release create "$TAG" VODUMAX-unsigned.ipa \
+            --title "VODU MAX IPA (Direct Download)" \
+            --notes "تحميل مباشر لملف VODUMAX-unsigned.ipa بدون ضغط zip." \
+            --latest
 
       - name: Upload build log on failure
         if: failure()
