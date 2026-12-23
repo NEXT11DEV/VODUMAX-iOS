@@ -22,21 +22,15 @@ jobs:
             ls -la
           fi
 
-      - name: Select Xcode 26
+      - name: Select latest Xcode 26
         run: |
           set -e
           echo "Available Xcode:"
           ls -d /Applications/Xcode*.app || true
-          if [ -d /Applications/Xcode_26.app ]; then
-            sudo xcode-select -s /Applications/Xcode_26.app
-          elif [ -d "/Applications/Xcode_26.0.app" ]; then
-            sudo xcode-select -s "/Applications/Xcode_26.0.app"
-          elif [ -d "/Applications/Xcode_26.0.1.app" ]; then
-            sudo xcode-select -s "/Applications/Xcode_26.0.1.app"
-          elif [ -d "/Applications/Xcode_26.1.app" ]; then
-            sudo xcode-select -s "/Applications/Xcode_26.1.app"
-          else
-            XC=$(ls -d /Applications/Xcode*.app | sort -V | tail -n 1)
+          echo "Default Xcode:"
+          xcodebuild -version || true
+          XC=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -n 1)
+          if [ -n "$XC" ]; then
             sudo xcode-select -s "$XC"
           fi
           xcodebuild -version
