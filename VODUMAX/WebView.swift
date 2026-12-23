@@ -1,45 +1,7 @@
 import SwiftUI
 import WebKit
 
-let kHomeURL = URL(string: "https://vodu-max-4kq7.web.zaka.live/")!
-
-enum AppTab: String, CaseIterable, Hashable {
-    case home
-    case movies
-    case series
-    case library
-    case search
-
-    var title: String {
-        switch self {
-        case .home: return "الرئيسية"
-        case .movies: return "أفلام"
-        case .series: return "مسلسلات"
-        case .library: return "مكتبات"
-        case .search: return "بحث"
-        }
-    }
-
-    var systemImage: String {
-        switch self {
-        case .home: return "house.fill"
-        case .movies: return "film.fill"
-        case .series: return "tv.fill"
-        case .library: return "books.vertical.fill"
-        case .search: return "magnifyingglass"
-        }
-    }
-
-    var webLabels: [String] {
-        switch self {
-        case .home: return ["الرئيسية", "Home"]
-        case .movies: return ["أفلام", "الأفلام", "Movies"]
-        case .series: return ["مسلسلات", "المسلسلات", "Series"]
-        case .library: return ["مكتبات", "المكتبات", "مكتبتي", "Library", "My List"]
-        case .search: return ["بحث", "ابحث", "Search"]
-        }
-    }
-}
+let kDefaultHomeURL = URL(string: "https://vodu-max-4kq7.web.zaka.live/")!
 
 final class WeakScriptMessageHandler: NSObject, WKScriptMessageHandler {
     weak var delegate: WKScriptMessageHandler?
@@ -51,15 +13,33 @@ final class WeakScriptMessageHandler: NSObject, WKScriptMessageHandler {
     }
 }
 
+struct TabNavigationCommand: Equatable {
+    let tab: RemoteTabConfig
+    let token: Int
+}
+
+struct DirectURLCommand: Equatable {
+    let urlString: String
+    let token: Int
+}
+
 struct WebView: UIViewRepresentable {
+    var homeURLString: String
+    var adBlockEnabled: Bool
+    var hideWebBottomBar: Bool
+    var extraBlockedDomains: [String]
+    var customCSS: String
+    var customJS: String
+    var autoOpenNativePlayer: Bool
+
     @Binding var reloadToken: Int
-    @Binding var tabCommand: (tab: AppTab, token: Int)
+    @Binding var tabCommand: TabNavigationCommand?
+    @Binding var directURLCommand: DirectURLCommand?
     @Binding var isLoading: Bool
     @Binding var errorText: String?
     @Binding var blockedCount: Int
     @Binding var detectedStream: StreamRequest?
     @Binding var activeStream: StreamRequest?
-    var autoOpenNativePlayer: Bool
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -75,14 +55,14 @@ struct WebView: UIViewRepresentable {
         }
 
         let ucc = WKUserContentController()
-        let adScript = WKUserScript(source: AdBlocker.cleanupScriptSource,
-                                    injectionTime: .atDocumentStart,
-                                    forMainFrameOnly: false)
-        let snifferScript = WKUserScript(source: Coordinator.videoSnifferJS,
-                                         injectionTime: .atDocumentStart,
-                                         forMainFrameOnly: false)
-        ucc.addUserScript(adScript)
-        ucc.addUserScript(snifferScript)
+        if adBlockEnabled {
+            ucc.addUserScript(WKUserScript(source: AdBlocker.cleanupScriptSource,
+                                           injectionTime: .atDocumentStart,
+                                           forMainFrameOnly: false))
+        }
+        ucc.addUserScript(WKUserScript(source: Coordinator.videoSnifferJS,
+                                       injectionTime: .atDocumentStart,
+                                       forMainFrameOnly: false))
 
         let weakHandler = WeakScriptMessageHandler(context.coordinator)
         ucc.add(weakHandler, name: "adBlockStats")
@@ -96,17 +76,23 @@ struct WebView: UIViewRepresentable {
         wv.allowsLinkPreview = false
         wv.scrollView.contentInsetAdjustmentBehavior = .never
         wv.isOpaque = false
-        wv.backgroundColor = UIColor(red: 0.043, green: 0.043, blue: 0.063, alpha: 1)
+        wv.backgroundColor = UIColor(red: 0.024, green: 0.055, blue: 0.039, alpha: 1)
 
         context.coordinator.lastReloadToken = reloadToken
-        context.coordinator.lastTabToken = tabCommand.token
+        context.coordinator.lastTabToken = tabCommand?.token ?? 0
+        context.coordinator.lastDirectToken = directURLCommand?.token ?? 0
         context.coordinator.webView = wv
 
-        AdBlocker.compileRuleList { ruleList in
-            if let ruleList = ruleList {
-                wv.configuration.userContentController.add(ruleList)
+        let startURL = URL(string: homeURLString) ?? kDefaultHomeURL
+        if adBlockEnabled {
+            AdBlocker.compileRuleList { ruleList in
+                if let ruleList = ruleList {
+                    wv.configuration.userContentController.add(ruleList)
+                }
+                wv.load(URLRequest(url: startURL))
             }
-            wv.load(URLRequest(url: kHomeURL))
+        } else {
+            wv.load(URLRequest(url: startURL))
         }
 
         return wv
@@ -117,16 +103,26 @@ struct WebView: UIViewRepresentable {
 
         if context.coordinator.lastReloadToken != reloadToken {
             context.coordinator.lastReloadToken = reloadToken
+            let homeURL = URL(string: homeURLString) ?? kDefaultHomeURL
             if uiView.url == nil {
-                uiView.load(URLRequest(url: kHomeURL))
+                uiView.load(URLRequest(url: homeURL))
             } else {
                 uiView.reload()
             }
         }
 
-        if context.coordinator.lastTabToken != tabCommand.token {
-            context.coordinator.lastTabToken = tabCommand.token
-            context.coordinator.navigate(to: tabCommand.tab, in: uiView)
+        if let cmd = tabCommand, context.coordinator.lastTabToken != cmd.token {
+            context.coordinator.lastTabToken = cmd.token
+            context.coordinator.navigate(to: cmd.tab, in: uiView)
+        }
+
+        if let dCmd = directURLCommand, context.coordinator.lastDirectToken != dCmd.token {
+            context.coordinator.lastDirectToken = dCmd.token
+            if let url = URL(string: dCmd.urlString), !dCmd.urlString.isEmpty {
+                uiView.load(URLRequest(url: url))
+            } else if let home = URL(string: homeURLString) {
+                uiView.load(URLRequest(url: home))
+            }
         }
     }
 
@@ -135,6 +131,7 @@ struct WebView: UIViewRepresentable {
         weak var webView: WKWebView?
         var lastReloadToken: Int = 0
         var lastTabToken: Int = 0
+        var lastDirectToken: Int = 0
         private var lastOpenedURL: String = ""
         private var lastOpenedTime: Date = .distantPast
 
@@ -142,8 +139,26 @@ struct WebView: UIViewRepresentable {
             self.parent = parent
         }
 
-        func navigate(to tab: AppTab, in webView: WKWebView) {
-            if tab == .search {
+        func isBlocked(_ url: URL) -> Bool {
+            guard parent.adBlockEnabled else { return false }
+            if AdBlocker.isBlockedURL(url) { return true }
+            let host = (url.host ?? "").lowercased()
+            for domain in parent.extraBlockedDomains {
+                let d = domain.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+                if !d.isEmpty && (host == d || host.hasSuffix("." + d)) {
+                    return true
+                }
+            }
+            return false
+        }
+
+        func navigate(to tab: RemoteTabConfig, in webView: WKWebView) {
+            if let customURL = tab.url, !customURL.isEmpty, let url = URL(string: customURL) {
+                webView.load(URLRequest(url: url))
+                return
+            }
+
+            if tab.isSearch == true {
                 let js = """
                 (function() {
                   var inp = document.querySelector('input[type="search"], input[placeholder*="بحث"], input[placeholder*="Search"]');
@@ -156,14 +171,37 @@ struct WebView: UIViewRepresentable {
                 return
             }
 
-            guard let data = try? JSONSerialization.data(withJSONObject: tab.webLabels),
+            guard let data = try? JSONSerialization.data(withJSONObject: tab.labels),
                   let json = String(data: data, encoding: .utf8) else { return }
 
+            let fallbackHome = URL(string: parent.homeURLString) ?? kDefaultHomeURL
             let js = "window.__vodumaxNavigateTab && window.__vodumaxNavigateTab(\(json));"
             webView.evaluateJavaScript(js) { [weak webView] result, _ in
-                if tab == .home, (result as? Bool) != true {
-                    webView?.load(URLRequest(url: kHomeURL))
+                if tab.id == "home", (result as? Bool) != true {
+                    webView?.load(URLRequest(url: fallbackHome))
                 }
+            }
+        }
+
+        func injectRemoteExtras(into webView: WKWebView) {
+            if !parent.customCSS.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                if let encoded = try? JSONSerialization.data(withJSONObject: [parent.customCSS]),
+                   let json = String(data: encoded, encoding: .utf8) {
+                    let cssJS = """
+                    (function(){
+                      var arr = \(json);
+                      var st = document.getElementById('__vx_remote_css') || document.createElement('style');
+                      st.id = '__vx_remote_css';
+                      st.textContent = arr[0];
+                      (document.head || document.documentElement).appendChild(st);
+                    })();
+                    """
+                    webView.evaluateJavaScript(cssJS, completionHandler: nil)
+                }
+            }
+
+            if !parent.customJS.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                webView.evaluateJavaScript(parent.customJS, completionHandler: nil)
             }
         }
 
@@ -210,13 +248,14 @@ struct WebView: UIViewRepresentable {
                 return
             }
 
-            if AdBlocker.isBlockedURL(url) {
+            if isBlocked(url) {
                 DispatchQueue.main.async { self.parent.blockedCount += 1 }
                 decisionHandler(.cancel)
                 return
             }
 
-            if navigationAction.navigationType == .linkActivated,
+            if parent.adBlockEnabled,
+               navigationAction.navigationType == .linkActivated,
                navigationAction.targetFrame == nil {
                 let currentHost = (webView.url?.host ?? "").lowercased()
                 let nextHost = (url.host ?? "").lowercased()
@@ -237,7 +276,7 @@ struct WebView: UIViewRepresentable {
             if let url = navigationAction.request.url {
                 let currentHost = (webView.url?.host ?? "").lowercased()
                 let nextHost = (url.host ?? "").lowercased()
-                if !AdBlocker.isBlockedURL(url) && (nextHost == currentHost || nextHost.hasSuffix("." + currentHost)) {
+                if !isBlocked(url) && (nextHost == currentHost || nextHost.hasSuffix("." + currentHost)) {
                     webView.load(URLRequest(url: url))
                 } else {
                     DispatchQueue.main.async { self.parent.blockedCount += 1 }
@@ -254,6 +293,7 @@ struct WebView: UIViewRepresentable {
         }
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            injectRemoteExtras(into: webView)
             DispatchQueue.main.async {
                 self.parent.isLoading = false
                 self.parent.errorText = nil
